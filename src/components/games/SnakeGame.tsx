@@ -1,13 +1,21 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Play, RotateCcw, Trophy, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
+import { Play, RotateCcw, Trophy, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Gauge } from "lucide-react";
 
 const GRID_SIZE = 20;
 
 type Point = { x: number; y: number };
+type Difficulty = "easy" | "medium" | "hard";
+
+const DIFFICULTY_SETTINGS: Record<Difficulty, { speed: number; label: string; color: string; scoreBonus: number }> = {
+  easy: { speed: 165, label: "EASY", color: "#10B981", scoreBonus: 10 },
+  medium: { speed: 110, label: "MEDIUM", color: "#F59E0B", scoreBonus: 15 },
+  hard: { speed: 65, label: "HARD", color: "#EF4444", scoreBonus: 25 },
+};
 
 export default function SnakeGame() {
+  const [difficulty, setDifficulty] = useState<Difficulty>("easy"); // Default to friendly EASY
   const [snake, setSnake] = useState<Point[]>([
     { x: 10, y: 10 },
     { x: 10, y: 11 },
@@ -22,6 +30,8 @@ export default function SnakeGame() {
 
   const directionRef = useRef(direction);
   directionRef.current = direction;
+  const difficultyRef = useRef(difficulty);
+  difficultyRef.current = difficulty;
 
   const generateFood = useCallback((currentSnake: Point[]): Point => {
     let newFood: Point;
@@ -74,6 +84,7 @@ export default function SnakeGame() {
   useEffect(() => {
     if (!isPlaying || gameOver) return;
 
+    const currentSpeed = DIFFICULTY_SETTINGS[difficulty].speed;
     const interval = setInterval(() => {
       setSnake((prevSnake) => {
         const head = prevSnake[0];
@@ -106,8 +117,9 @@ export default function SnakeGame() {
         const newSnake = [newHead, ...prevSnake];
 
         if (ateFood) {
+          const bonus = DIFFICULTY_SETTINGS[difficultyRef.current].scoreBonus;
           setScore((s) => {
-            const nextScore = s + 10;
+            const nextScore = s + bonus;
             setHighScore((hs) => Math.max(hs, nextScore));
             return nextScore;
           });
@@ -118,17 +130,49 @@ export default function SnakeGame() {
 
         return newSnake;
       });
-    }, 110);
+    }, currentSpeed);
 
     return () => clearInterval(interval);
-  }, [isPlaying, gameOver, food, generateFood]);
+  }, [isPlaying, gameOver, food, generateFood, difficulty]);
 
   return (
-    <div className="flex flex-col items-center">
+    <div className="flex flex-col items-center select-none">
+      {/* Difficulty Selector Bar */}
+      <div className="w-full flex items-center justify-between bg-[#1F2937] px-3 py-1.5 rounded-t-xl border-b border-[#374151] text-xs font-mono">
+        <div className="flex items-center space-x-1 text-neutral-300">
+          <Gauge className="w-3.5 h-3.5" />
+          <span className="text-[10px] uppercase font-bold">LEVEL:</span>
+        </div>
+        <div className="flex items-center space-x-1.5">
+          {(["easy", "medium", "hard"] as Difficulty[]).map((lvl) => (
+            <button
+              key={lvl}
+              onClick={() => {
+                setDifficulty(lvl);
+                if (isPlaying) resetGame();
+              }}
+              className={`px-2.5 py-0.5 rounded text-[10px] font-black uppercase transition-all ${
+                difficulty === lvl
+                  ? "bg-white text-[#111111] shadow-xs scale-105"
+                  : "text-neutral-400 hover:text-white"
+              }`}
+            >
+              {lvl}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Score Header */}
-      <div className="w-full flex items-center justify-between bg-[#111111] text-[#A7F3D0] px-4 py-2 rounded-t-xl font-mono text-xs font-bold border-b border-[#222]">
+      <div className="w-full flex items-center justify-between bg-[#111111] text-[#A7F3D0] px-4 py-2 font-mono text-xs font-bold border-b border-[#222]">
         <div className="flex items-center space-x-2">
           <span>SCORE: {score}</span>
+          <span
+            className="text-[9px] px-1.5 py-0.2 rounded font-black uppercase"
+            style={{ backgroundColor: DIFFICULTY_SETTINGS[difficulty].color, color: "#111111" }}
+          >
+            {difficulty}
+          </span>
         </div>
         <div className="flex items-center space-x-1 text-[#FFD43B]">
           <Trophy className="w-3.5 h-3.5" />
@@ -138,7 +182,7 @@ export default function SnakeGame() {
 
       {/* Retro CRT / Terminal Matrix Screen */}
       <div className="relative w-full aspect-square bg-[#051F0D] border-x-2 border-b-2 border-[#111111] overflow-hidden flex items-center justify-center p-2">
-        {/* Subtle CRT Scanline overlay */}
+        {/* CRT Scanline overlay */}
         <div
           className="absolute inset-0 pointer-events-none opacity-20"
           style={{
@@ -192,7 +236,7 @@ export default function SnakeGame() {
                   CRASH DETECTED
                 </p>
                 <p className="font-mono text-xs text-white mb-4">
-                  FINAL SCORE: {score}
+                  FINAL SCORE: {score} ({difficulty.toUpperCase()})
                 </p>
                 <button
                   onClick={resetGame}
@@ -205,10 +249,10 @@ export default function SnakeGame() {
             ) : (
               <>
                 <p className="font-mono text-base font-bold text-[#34D399] mb-1">
-                  TERMINAL SNAKE 2.0
+                  TERMINAL SNAKE
                 </p>
                 <p className="font-mono text-[11px] text-neutral-400 mb-4 max-w-xs">
-                  Use Arrow keys or WASD to navigate. Eat red packets to grow.
+                  Mode: <strong className="text-white uppercase">{difficulty}</strong> (Use top buttons to switch).
                 </p>
                 <button
                   onClick={resetGame}
@@ -223,8 +267,8 @@ export default function SnakeGame() {
         )}
       </div>
 
-      {/* D-Pad controls for Mobile & Easy Play */}
-      <div className="w-full bg-[#FAF9F6] border-2 border-t-0 border-[#111111] p-3 rounded-b-xl flex flex-col items-center">
+      {/* D-Pad controls */}
+      <div className="w-full bg-[#FAF8F5] border-2 border-t-0 border-[#111111] p-3 rounded-b-xl flex flex-col items-center">
         <div className="grid grid-cols-3 gap-1.5 w-36">
           <div />
           <button

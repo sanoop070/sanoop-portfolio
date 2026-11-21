@@ -1,9 +1,18 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Play, RotateCcw, Trophy } from "lucide-react";
+import { Play, RotateCcw, Trophy, Gauge } from "lucide-react";
+
+type Difficulty = "easy" | "medium" | "hard";
+
+const DIFFICULTY_CONFIG: Record<Difficulty, { initialSpeed: number; minGap: number; maxHeight: number; color: string }> = {
+  easy: { initialSpeed: 3.6, minGap: 1400, maxHeight: 26, color: "#10B981" },
+  medium: { initialSpeed: 5.5, minGap: 950, maxHeight: 35, color: "#F59E0B" },
+  hard: { initialSpeed: 7.8, minGap: 650, maxHeight: 42, color: "#EF4444" },
+};
 
 export default function DinoGame() {
+  const [difficulty, setDifficulty] = useState<Difficulty>("easy"); // Default to friendly EASY
   const [isPlaying, setIsPlaying] = useState(false);
   const [gameOver, setGameOver] = useState(false);
   const [score, setScore] = useState(0);
@@ -12,13 +21,16 @@ export default function DinoGame() {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animFrameRef = useRef<number | null>(null);
 
+  const difficultyRef = useRef(difficulty);
+  difficultyRef.current = difficulty;
+
   // Physics state stored in refs for 60fps canvas loop
   const gameStateRef = useRef({
     dinoY: 0,
     velocity: 0,
     isJumping: false,
     obstacles: [] as { x: number; width: number; height: number }[],
-    speed: 5.5,
+    speed: 3.6,
     lastObstacleTime: 0,
     score: 0,
   });
@@ -30,18 +42,20 @@ export default function DinoGame() {
     }
     const state = gameStateRef.current;
     if (!state.isJumping) {
+      // Jump impulse
       state.velocity = -12;
       state.isJumping = true;
     }
   }, [isPlaying]);
 
   const startGame = () => {
+    const config = DIFFICULTY_CONFIG[difficultyRef.current];
     gameStateRef.current = {
       dinoY: 0,
       velocity: 0,
       isJumping: false,
-      obstacles: [{ x: 450, width: 18, height: 35 }],
-      speed: 5.5,
+      obstacles: [{ x: 450, width: 16, height: config.maxHeight - 5 }],
+      speed: config.initialSpeed,
       lastObstacleTime: Date.now(),
       score: 0,
     };
@@ -77,6 +91,7 @@ export default function DinoGame() {
 
     const loop = () => {
       const state = gameStateRef.current;
+      const config = DIFFICULTY_CONFIG[difficultyRef.current];
 
       // Update Dino physics
       state.velocity += 0.65; // Gravity
@@ -88,11 +103,11 @@ export default function DinoGame() {
         state.isJumping = false;
       }
 
-      // Spawn obstacles
+      // Spawn obstacles based on difficulty gap
       const now = Date.now();
-      if (now - state.lastObstacleTime > Math.max(900, 2200 - state.speed * 120)) {
-        if (Math.random() > 0.3) {
-          const height = Math.random() > 0.5 ? 38 : 28;
+      if (now - state.lastObstacleTime > config.minGap) {
+        if (Math.random() > 0.35) {
+          const height = Math.random() > 0.5 ? config.maxHeight : config.maxHeight - 8;
           state.obstacles.push({
             x: canvas.width + 20,
             width: 16,
@@ -129,10 +144,10 @@ export default function DinoGame() {
         }
       }
 
-      // Update score & speed
+      // Update score & subtle speed ramp
       state.score += 1;
-      if (state.score % 500 === 0) {
-        state.speed += 0.5;
+      if (state.score % 600 === 0 && state.speed < 10) {
+        state.speed += 0.3;
       }
       setScore(Math.floor(state.score / 6));
       setHighScore((hs) => Math.max(hs, Math.floor(state.score / 6)));
@@ -141,11 +156,11 @@ export default function DinoGame() {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       // Background Paper
-      ctx.fillStyle = "#FAF9F6";
+      ctx.fillStyle = "#FAF8F5";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
       // Ground Line
-      ctx.strokeStyle = "#111111";
+      ctx.strokeStyle = "#18181B";
       ctx.lineWidth = 2.5;
       ctx.beginPath();
       ctx.moveTo(0, groundY);
@@ -163,14 +178,14 @@ export default function DinoGame() {
 
       // Draw Dino (Vector pixel aesthetic)
       const currentDinoY = groundY - dinoHeight + state.dinoY;
-      ctx.fillStyle = "#111111";
+      ctx.fillStyle = "#18181B";
       // Body
       ctx.fillRect(dinoX, currentDinoY, dinoWidth, dinoHeight);
       // Eye
-      ctx.fillStyle = "#FAF9F6";
+      ctx.fillStyle = "#FAF8F5";
       ctx.fillRect(dinoX + dinoWidth - 8, currentDinoY + 4, 4, 4);
       // Feet
-      ctx.fillStyle = "#111111";
+      ctx.fillStyle = "#18181B";
       if (!state.isJumping) {
         const step = Math.floor(state.score / 5) % 2;
         if (step === 0) {
@@ -182,7 +197,7 @@ export default function DinoGame() {
 
       // Draw Obstacles (Cactus)
       ctx.fillStyle = "#FF5500";
-      ctx.strokeStyle = "#111111";
+      ctx.strokeStyle = "#18181B";
       ctx.lineWidth = 2;
       state.obstacles.forEach((obs) => {
         const obsY = groundY - obs.height;
@@ -205,9 +220,43 @@ export default function DinoGame() {
 
   return (
     <div className="flex flex-col items-center select-none">
+      {/* Difficulty Selector Bar */}
+      <div className="w-full flex items-center justify-between bg-[#1F2937] px-3 py-1.5 rounded-t-xl border-b border-[#374151] text-xs font-mono">
+        <div className="flex items-center space-x-1 text-neutral-300">
+          <Gauge className="w-3.5 h-3.5" />
+          <span className="text-[10px] uppercase font-bold">LEVEL:</span>
+        </div>
+        <div className="flex items-center space-x-1.5">
+          {(["easy", "medium", "hard"] as Difficulty[]).map((lvl) => (
+            <button
+              key={lvl}
+              onClick={() => {
+                setDifficulty(lvl);
+                if (isPlaying) startGame();
+              }}
+              className={`px-2.5 py-0.5 rounded text-[10px] font-black uppercase transition-all ${
+                difficulty === lvl
+                  ? "bg-white text-[#111111] shadow-xs scale-105"
+                  : "text-neutral-400 hover:text-white"
+              }`}
+            >
+              {lvl}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Header */}
-      <div className="w-full flex items-center justify-between bg-[#111111] text-[#FAF9F6] px-4 py-2 rounded-t-xl font-mono text-xs font-bold">
-        <span>RUNNER DISTANCE: {score}m</span>
+      <div className="w-full flex items-center justify-between bg-[#111111] text-[#FAF8F5] px-4 py-2 font-mono text-xs font-bold">
+        <div className="flex items-center space-x-2">
+          <span>DISTANCE: {score}m</span>
+          <span
+            className="text-[9px] px-1.5 py-0.2 rounded font-black uppercase"
+            style={{ backgroundColor: DIFFICULTY_CONFIG[difficulty].color, color: "#111111" }}
+          >
+            {difficulty}
+          </span>
+        </div>
         <div className="flex items-center space-x-1 text-[#FFD43B]">
           <Trophy className="w-3.5 h-3.5" />
           <span>RECORD: {highScore}m</span>
@@ -217,7 +266,7 @@ export default function DinoGame() {
       {/* Canvas Area */}
       <div
         onClick={jump}
-        className="relative w-full aspect-[2/1] bg-[#FAF9F6] border-2 border-[#111111] cursor-pointer overflow-hidden"
+        className="relative w-full aspect-[2/1] bg-[#FAF8F5] border-2 border-[#111111] cursor-pointer overflow-hidden"
       >
         <canvas
           ref={canvasRef}
@@ -235,7 +284,7 @@ export default function DinoGame() {
                   OBSTACLE IMPACT!
                 </p>
                 <p className="font-mono text-xs text-[#52525B] mb-4">
-                  DISTANCE SURVIVED: {score} METERS
+                  DISTANCE: {score}m ({difficulty.toUpperCase()})
                 </p>
                 <button
                   onClick={(e) => {
@@ -254,7 +303,7 @@ export default function DinoGame() {
                   VECTOR DINO RUNNER
                 </p>
                 <p className="font-mono text-xs text-[#52525B] mb-4">
-                  Press Space, Arrow Up, or Click to Jump over orange hazards.
+                  Level: <strong className="text-[#111111] uppercase">{difficulty}</strong> • Space or Click to Jump.
                 </p>
                 <button
                   onClick={(e) => {

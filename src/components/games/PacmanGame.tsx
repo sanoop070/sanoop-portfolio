@@ -1,7 +1,15 @@
 "use client";
 
 import { useState, useEffect, useRef, useCallback } from "react";
-import { Play, RotateCcw, Trophy, ArrowUp, ArrowDown, ArrowLeft, ArrowRight } from "lucide-react";
+import { Play, RotateCcw, Trophy, ArrowUp, ArrowDown, ArrowLeft, ArrowRight, Gauge } from "lucide-react";
+
+type Difficulty = "easy" | "medium" | "hard";
+
+const DIFFICULTY_GHOST: Record<Difficulty, { ghostInterval: number; randomChance: number; color: string }> = {
+  easy: { ghostInterval: 380, randomChance: 0.65, color: "#10B981" },
+  medium: { ghostInterval: 240, randomChance: 0.25, color: "#F59E0B" },
+  hard: { ghostInterval: 175, randomChance: 0.05, color: "#EF4444" },
+};
 
 // 15x15 Maze layout: 1 = wall, 0 = dot, 2 = empty
 const INITIAL_MAZE = [
@@ -23,6 +31,7 @@ const INITIAL_MAZE = [
 ];
 
 export default function PacmanGame() {
+  const [difficulty, setDifficulty] = useState<Difficulty>("easy"); // Default to friendly EASY
   const [maze, setMaze] = useState(INITIAL_MAZE);
   const [pacman, setPacman] = useState({ x: 7, y: 11 });
   const [ghost, setGhost] = useState({ x: 7, y: 6 });
@@ -37,6 +46,8 @@ export default function PacmanGame() {
   directionRef.current = direction;
   const isPlayingRef = useRef(isPlaying);
   isPlayingRef.current = isPlaying;
+  const difficultyRef = useRef(difficulty);
+  difficultyRef.current = difficulty;
 
   const resetGame = () => {
     setMaze(INITIAL_MAZE.map((row) => [...row]));
@@ -66,14 +77,13 @@ export default function PacmanGame() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [handleKeyDown]);
 
-  // Main Pacman tick
+  // Pacman tick (player movement)
   useEffect(() => {
     if (!isPlaying || gameOver) return;
 
     const interval = setInterval(() => {
       setChomp((c) => !c);
 
-      // Move Pacman
       setPacman((prev) => {
         const nextX = prev.x + directionRef.current.x;
         const nextY = prev.y + directionRef.current.y;
@@ -97,8 +107,17 @@ export default function PacmanGame() {
         }
         return prev;
       });
+    }, 200);
 
-      // Move Ghost (simple AI following towards pacman or random)
+    return () => clearInterval(interval);
+  }, [isPlaying, gameOver, maze]);
+
+  // Ghost tick (AI movement tuned by difficulty)
+  useEffect(() => {
+    if (!isPlaying || gameOver) return;
+
+    const ghostInterval = DIFFICULTY_GHOST[difficulty].ghostInterval;
+    const interval = setInterval(() => {
       setGhost((g) => {
         const possibleMoves: { x: number; y: number }[] = [
           { x: g.x + 1, y: g.y },
@@ -109,16 +128,17 @@ export default function PacmanGame() {
 
         if (possibleMoves.length === 0) return g;
 
-        // Pick move that minimizes distance to pacman
+        // Sort moves by distance to player
         possibleMoves.sort((a, b) => {
           const distA = Math.hypot(a.x - pacman.x, a.y - pacman.y);
           const distB = Math.hypot(b.x - pacman.x, b.y - pacman.y);
           return distA - distB;
         });
 
-        // Add 25% random noise so ghost isn't purely unbeatable
+        // Use difficulty chance for wandering
+        const randomChance = DIFFICULTY_GHOST[difficultyRef.current].randomChance;
         const chosen =
-          Math.random() < 0.25
+          Math.random() < randomChance
             ? possibleMoves[Math.floor(Math.random() * possibleMoves.length)]
             : possibleMoves[0];
 
@@ -130,16 +150,50 @@ export default function PacmanGame() {
 
         return chosen;
       });
-    }, 220);
+    }, ghostInterval);
 
     return () => clearInterval(interval);
-  }, [isPlaying, gameOver, maze, pacman]);
+  }, [isPlaying, gameOver, maze, pacman, difficulty]);
 
   return (
     <div className="flex flex-col items-center select-none">
+      {/* Difficulty Selector Bar */}
+      <div className="w-full flex items-center justify-between bg-[#1F2937] px-3 py-1.5 rounded-t-xl border-b border-[#374151] text-xs font-mono">
+        <div className="flex items-center space-x-1 text-neutral-300">
+          <Gauge className="w-3.5 h-3.5" />
+          <span className="text-[10px] uppercase font-bold">LEVEL:</span>
+        </div>
+        <div className="flex items-center space-x-1.5">
+          {(["easy", "medium", "hard"] as Difficulty[]).map((lvl) => (
+            <button
+              key={lvl}
+              onClick={() => {
+                setDifficulty(lvl);
+                if (isPlaying) resetGame();
+              }}
+              className={`px-2.5 py-0.5 rounded text-[10px] font-black uppercase transition-all ${
+                difficulty === lvl
+                  ? "bg-white text-[#111111] shadow-xs scale-105"
+                  : "text-neutral-400 hover:text-white"
+              }`}
+            >
+              {lvl}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Header */}
-      <div className="w-full flex items-center justify-between bg-[#111111] text-[#FAF9F6] px-4 py-2 rounded-t-xl font-mono text-xs font-bold">
-        <span>DOTS EATEN // SCORE: {score}</span>
+      <div className="w-full flex items-center justify-between bg-[#111111] text-[#FAF8F5] px-4 py-2 font-mono text-xs font-bold">
+        <div className="flex items-center space-x-2">
+          <span>DOTS // SCORE: {score}</span>
+          <span
+            className="text-[9px] px-1.5 py-0.2 rounded font-black uppercase"
+            style={{ backgroundColor: DIFFICULTY_GHOST[difficulty].color, color: "#111111" }}
+          >
+            {difficulty}
+          </span>
+        </div>
         <div className="flex items-center space-x-1 text-[#FFD43B]">
           <Trophy className="w-3.5 h-3.5" />
           <span>BEST: {highScore}</span>
@@ -223,7 +277,7 @@ export default function PacmanGame() {
                   CAUGHT BY GHOST!
                 </p>
                 <p className="font-mono text-xs text-neutral-300 mb-4">
-                  FINAL SCORE: {score}
+                  FINAL SCORE: {score} ({difficulty.toUpperCase()})
                 </p>
                 <button
                   onClick={resetGame}
@@ -239,7 +293,7 @@ export default function PacmanGame() {
                   PAC-MAN ARCADE MAZE
                 </p>
                 <p className="font-mono text-[11px] text-neutral-400 mb-4 max-w-xs">
-                  Eat all dots in the blue labyrinth while evading the red phantom.
+                  Mode: <strong className="text-white uppercase">{difficulty}</strong>. Eat yellow dots in the maze and evade the ghost.
                 </p>
                 <button
                   onClick={resetGame}
@@ -255,7 +309,7 @@ export default function PacmanGame() {
       </div>
 
       {/* D-Pad Controls */}
-      <div className="w-full bg-[#FAF9F6] border-2 border-t-0 border-[#111111] p-3 rounded-b-xl flex flex-col items-center">
+      <div className="w-full bg-[#FAF8F5] border-2 border-t-0 border-[#111111] p-3 rounded-b-xl flex flex-col items-center">
         <div className="grid grid-cols-3 gap-1.5 w-36">
           <div />
           <button

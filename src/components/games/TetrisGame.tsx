@@ -1,10 +1,18 @@
 "use client";
 
 import { useState, useEffect, useCallback, useRef } from "react";
-import { Play, RotateCcw, Trophy, ArrowLeft, ArrowRight, ArrowDown, RotateCw } from "lucide-react";
+import { Play, RotateCcw, Trophy, ArrowLeft, ArrowRight, ArrowDown, RotateCw, Gauge } from "lucide-react";
 
 const COLS = 10;
 const ROWS = 20;
+
+type Difficulty = "easy" | "medium" | "hard";
+
+const DIFFICULTY_DROPS: Record<Difficulty, { dropInterval: number; label: string; color: string }> = {
+  easy: { dropInterval: 850, label: "EASY", color: "#10B981" },
+  medium: { dropInterval: 500, label: "MEDIUM", color: "#F59E0B" },
+  hard: { dropInterval: 260, label: "HARD", color: "#EF4444" },
+};
 
 // Tetromino definitions
 const TETROMINOES = {
@@ -21,6 +29,7 @@ type TetrominoKey = keyof typeof TETROMINOES;
 const KEYS = Object.keys(TETROMINOES) as TetrominoKey[];
 
 export default function TetrisGame() {
+  const [difficulty, setDifficulty] = useState<Difficulty>("easy"); // Default to friendly EASY
   const [board, setBoard] = useState<(string | null)[][]>(() =>
     Array.from({ length: ROWS }, () => Array(COLS).fill(null))
   );
@@ -42,6 +51,8 @@ export default function TetrisGame() {
   boardRef.current = board;
   const currentPieceRef = useRef(currentPiece);
   currentPieceRef.current = currentPiece;
+  const difficultyRef = useRef(difficulty);
+  difficultyRef.current = difficulty;
 
   const getRandomPiece = useCallback(() => {
     const key = KEYS[Math.floor(Math.random() * KEYS.length)];
@@ -103,7 +114,9 @@ export default function TetrisGame() {
     }
 
     if (cleared > 0) {
-      const addedPoints = [0, 100, 300, 500, 800][cleared] || cleared * 200;
+      const multiplier = difficultyRef.current === "hard" ? 1.5 : difficultyRef.current === "medium" ? 1.2 : 1;
+      const basePoints = [0, 100, 300, 500, 800][cleared] || cleared * 200;
+      const addedPoints = Math.round(basePoints * multiplier);
       setScore((s) => {
         const next = s + addedPoints;
         setHighScore((hs) => Math.max(hs, next));
@@ -157,7 +170,6 @@ export default function TetrisGame() {
   const rotate = useCallback(() => {
     const piece = currentPieceRef.current;
     if (!piece || !isPlayingRef.current) return;
-    // Transpose and reverse rows
     const rotated = piece.shape[0].map((_, index) =>
       piece.shape.map((row) => row[index]).reverse()
     );
@@ -198,14 +210,15 @@ export default function TetrisGame() {
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, [moveLeft, moveRight, moveDown, rotate]);
 
-  // Tick interval for dropping piece
+  // Tick interval for dropping piece based on difficulty
   useEffect(() => {
     if (!isPlaying || gameOver) return;
+    const intervalTime = DIFFICULTY_DROPS[difficulty].dropInterval;
     const interval = setInterval(() => {
       moveDown();
-    }, 550);
+    }, intervalTime);
     return () => clearInterval(interval);
-  }, [isPlaying, gameOver, moveDown]);
+  }, [isPlaying, gameOver, moveDown, difficulty]);
 
   // Render combined view with current dropping piece
   const displayGrid = board.map((row) => [...row]);
@@ -225,9 +238,43 @@ export default function TetrisGame() {
 
   return (
     <div className="flex flex-col items-center select-none">
+      {/* Difficulty Selector Bar */}
+      <div className="w-full flex items-center justify-between bg-[#1F2937] px-3 py-1.5 rounded-t-xl border-b border-[#374151] text-xs font-mono">
+        <div className="flex items-center space-x-1 text-neutral-300">
+          <Gauge className="w-3.5 h-3.5" />
+          <span className="text-[10px] uppercase font-bold">LEVEL:</span>
+        </div>
+        <div className="flex items-center space-x-1.5">
+          {(["easy", "medium", "hard"] as Difficulty[]).map((lvl) => (
+            <button
+              key={lvl}
+              onClick={() => {
+                setDifficulty(lvl);
+                if (isPlaying) startGame();
+              }}
+              className={`px-2.5 py-0.5 rounded text-[10px] font-black uppercase transition-all ${
+                difficulty === lvl
+                  ? "bg-white text-[#111111] shadow-xs scale-105"
+                  : "text-neutral-400 hover:text-white"
+              }`}
+            >
+              {lvl}
+            </button>
+          ))}
+        </div>
+      </div>
+
       {/* Header */}
-      <div className="w-full flex items-center justify-between bg-[#111111] text-[#FAF9F6] px-4 py-2 rounded-t-xl font-mono text-xs font-bold">
-        <span>LINES: {linesCleared} | SCORE: {score}</span>
+      <div className="w-full flex items-center justify-between bg-[#111111] text-[#FAF8F5] px-4 py-2 font-mono text-xs font-bold">
+        <div className="flex items-center space-x-2">
+          <span>LINES: {linesCleared} | SCORE: {score}</span>
+          <span
+            className="text-[9px] px-1.5 py-0.2 rounded font-black uppercase"
+            style={{ backgroundColor: DIFFICULTY_DROPS[difficulty].color, color: "#111111" }}
+          >
+            {difficulty}
+          </span>
+        </div>
         <div className="flex items-center space-x-1 text-[#FFD43B]">
           <Trophy className="w-3.5 h-3.5" />
           <span>BEST: {highScore}</span>
@@ -266,7 +313,7 @@ export default function TetrisGame() {
                   MATRIX STACK OVERFLOW!
                 </p>
                 <p className="font-mono text-xs text-neutral-300 mb-4">
-                  LINES CLEARED: {linesCleared} // SCORE: {score}
+                  LINES: {linesCleared} // SCORE: {score} ({difficulty.toUpperCase()})
                 </p>
                 <button
                   onClick={startGame}
@@ -282,7 +329,7 @@ export default function TetrisGame() {
                   RETRO TETRIS PUZZLE
                 </p>
                 <p className="font-mono text-[11px] text-neutral-400 mb-4 max-w-xs">
-                  Stack tetromino blocks and complete horizontal lines to clear.
+                  Mode: <strong className="text-white uppercase">{difficulty}</strong> ({DIFFICULTY_DROPS[difficulty].dropInterval}ms). Stack blocks and clear rows.
                 </p>
                 <button
                   onClick={startGame}
@@ -298,7 +345,7 @@ export default function TetrisGame() {
       </div>
 
       {/* On-screen Controls */}
-      <div className="w-full bg-[#FAF9F6] border-2 border-t-0 border-[#111111] p-3 rounded-b-xl flex items-center justify-around">
+      <div className="w-full bg-[#FAF8F5] border-2 border-t-0 border-[#111111] p-3 rounded-b-xl flex items-center justify-around">
         <button
           onClick={moveLeft}
           className="p-2.5 bg-white border border-[#111111] rounded-lg hard-shadow-sm active:translate-y-0.5"
