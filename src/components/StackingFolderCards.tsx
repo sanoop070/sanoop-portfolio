@@ -86,6 +86,27 @@ export const FEATURED_PROJECTS: ProjectCardData[] = [
       { label: "Feedback Completeness", value: "100% Explainable" },
     ],
   },
+  {
+    id: "project-04",
+    tabLabel: "PROJECT 04 // FINTECH & QUANT ML",
+    title: "Ledgerly — Quant & Personal Wealth OS",
+    subtitle: "Agentic LLM Copilot & 4-Engine ML Finance Terminal",
+    summary:
+      "Engineered an institutional-grade AI/ML personal finance and quantitative equity intelligence terminal combining a FastAPI + Scikit-Learn backend with a Swiss Industrial Bento React frontend and a streaming SSE Gemini 2.5 Flash tool-calling financial copilot.",
+    slug: "ledgerly-quant-wealth-terminal",
+    accentColor: "#FF5500", // Safety Orange
+    tabBg: "#FF5500",
+    textColor: "#FFFFFF",
+    metric: "98.06% Mean ML Accuracy",
+    metricLabel: "4-PIPELINE BENCHMARK",
+    tags: ["FastAPI", "Scikit-Learn", "Gemini 2.5 Flash", "SQLAlchemy", "React + Framer Motion"],
+    githubUrl: "https://github.com/sanoop070/Ledgerly",
+    stats: [
+      { label: "NLP Categorizer", value: "99.66% (LinearSVC)" },
+      { label: "Anomaly Detector", value: "100.0% F1 (IsoForest)" },
+      { label: "Stock Alpha Ranker", value: "97.84% ROC-AUC" },
+    ],
+  },
 ];
 
 export default function StackingFolderCards() {

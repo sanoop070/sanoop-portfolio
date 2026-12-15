@@ -133,4 +133,40 @@ export const ALL_PROJECTS: ProjectDetail[] = [
     githubUrl: "https://github.com/sanoop070/applypilot",
     tapeRotation: -2,
   },
+  {
+    id: "project-04",
+    slug: "ledgerly-quant-wealth-terminal",
+    number: "04",
+    title: "Ledgerly — Quant & Personal Wealth OS",
+    subtitle: "Agentic LLM Copilot & 4-Engine ML Finance Terminal",
+    summary:
+      "An institutional-grade, multi-module AI/ML Personal Finance, Quantitative Equity Intelligence, Predictive Budgeting, Savings Simulator, and Behavioral Stress-Relief Platform built with FastAPI + Scikit-Learn + Gemini Tool-Calling and a Light Swiss Industrial Bento React + Tailwind + Framer Motion frontend.",
+    tagline: "Multi-module quantitative wealth terminal with 4 Scikit-Learn ML engines and a streaming agentic financial copilot.",
+    role: "Lead AI/ML & Full-Stack Engineer",
+    status: "Deployed (Netlify + Render)",
+    timeline: "Dec 2026",
+    accentColor: "#FF5500",
+    textColor: "#FFFFFF",
+    cardBg: "#FFF7ED",
+    metric: "98.06% Mean ML Accuracy",
+    metricLabel: "4-PIPELINE BENCHMARK",
+    challenge:
+      "Retail finance trackers rely on brittle keyword rules for expense tagging and offer no quantitative equity screening, anomaly alerting, or real-time agentic reasoning over a user's live ledger and market streams.",
+    solution:
+      "Built 4 specialized Scikit-Learn ML engines (calibrated LinearSVC NLP categorizer, IsolationForest + Z-Score anomaly detector, HistGradientBoosting cash-flow forecaster, and GradientBoosting + FinBERT stock alpha ranker) paired with a streaming SSE Gemini 2.5 Flash copilot executing live ledger and yfinance tools.",
+    architectureDetails: [
+      "Transaction NLP Categorizer using word+char TF-IDF and calibrated LinearSVC trained on 10,400+ bank and UPI records.",
+      "Spend Anomaly Detector combining IsolationForest with category Z-score baselines across 535 transactions.",
+      "Cash-Flow Burn Forecaster (HistGradientBoostingRegressor) and Quantitative Stock Alpha Ranker (GBM + FinBERT polarity).",
+      "Streaming SSE Agentic AI Financial Copilot with native multi-tool execution over SQLAlchemy ORM ledgers, yfinance market streams, and compound wealth simulators.",
+    ],
+    keyOutcomes: [
+      "98.06% mean predictive accuracy across all 4 core ML pipelines (99.66% NLP categorizer, 100.0% anomaly F1, 94.73% burn forecaster, 97.84% stock ROC-AUC).",
+      "100.0% deterministic pass rate across 7/7 pytest financial math and API test suites.",
+      "Zero-error Vite + React 18 production build deployed with Netlify frontend and Render FastAPI backend.",
+    ],
+    stack: ["FastAPI", "Scikit-Learn", "Gemini 2.5 Flash", "SQLAlchemy", "yfinance", "React 18", "Framer Motion"],
+    githubUrl: "https://github.com/sanoop070/Ledgerly",
+    tapeRotation: 2,
+  },
 ];
